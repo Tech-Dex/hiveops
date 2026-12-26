@@ -1,7 +1,7 @@
 {
-  "_id": "audio-compat-eac3",
-  "name": "Audio compat: add EAC3 for DTS/TrueHD",
-  "description": "If a file has DTS/DTS-HD/DTS:X/TrueHD audio, add an EAC3 track (5.1->5.1, 2.0->2.0), put it first and default. Originals kept.",
+  "_id": "audio-compat-eac3-v2",
+  "name": "Audio compat v2: add EAC3 for DTS/TrueHD",
+  "description": "If a file has DTS/DTS-HD/DTS:X/TrueHD audio, add an EAC3 track in the main audio language (5.1->5.1, 2.0->2.0), put it first and default. Originals kept.",
   "tags": "",
   "flowPlugins": [
     {
@@ -65,6 +65,23 @@
       "fields": {}
     },
     {
+      "name": "Detect main audio language",
+      "sourceRepo": "Community",
+      "pluginName": "customFunction",
+      "version": "1.0.0",
+      "id": "lang",
+      "position": {
+        "x": 400,
+        "y": 420
+      },
+      "inputsDB": {
+        "code": "module.exports = async (args) => {\n  const streams = (args.inputFileObj.ffProbeData.streams || []).filter((s) => s.codec_type === 'audio');\n  const lossless = streams.filter((s) => ['dts', 'truehd'].includes(s.codec_name));\n  const isCommentary = (s) => /commentary/i.test((s.tags && (s.tags.title || s.tags.TITLE)) || '');\n  const main = lossless.find((s) => !isCommentary(s)) || lossless[0] || streams[0];\n  const lang = (main && main.tags && (main.tags.language || main.tags.LANGUAGE)) || 'und';\n  if (!args.variables.user) { args.variables.user = {}; }\n  args.variables.user.audioLang = String(lang).toLowerCase();\n  args.jobLog('Main audio language: ' + args.variables.user.audioLang + '\\n');\n  return { outputFileObj: args.inputFileObj, outputNumber: 1, variables: args.variables };\n};"
+      },
+      "fields": {
+        "code": "module.exports = async (args) => {\n  const streams = (args.inputFileObj.ffProbeData.streams || []).filter((s) => s.codec_type === 'audio');\n  const lossless = streams.filter((s) => ['dts', 'truehd'].includes(s.codec_name));\n  const isCommentary = (s) => /commentary/i.test((s.tags && (s.tags.title || s.tags.TITLE)) || '');\n  const main = lossless.find((s) => !isCommentary(s)) || lossless[0] || streams[0];\n  const lang = (main && main.tags && (main.tags.language || main.tags.LANGUAGE)) || 'und';\n  if (!args.variables.user) { args.variables.user = {}; }\n  args.variables.user.audioLang = String(lang).toLowerCase();\n  args.jobLog('Main audio language: ' + args.variables.user.audioLang + '\\n');\n  return { outputFileObj: args.inputFileObj, outputNumber: 1, variables: args.variables };\n};"
+      }
+    },
+    {
       "name": "Ensure EAC3 track",
       "sourceRepo": "Community",
       "pluginName": "ffmpegCommandEnsureAudioStream",
@@ -72,11 +89,11 @@
       "id": "ens",
       "position": {
         "x": 400,
-        "y": 480
+        "y": 600
       },
       "inputsDB": {
         "audioEncoder": "eac3",
-        "language": "",
+        "language": "{{{args.variables.user.audioLang}}}",
         "channels": "6",
         "enableBitrate": "true",
         "bitrate": "640k",
@@ -85,7 +102,7 @@
       },
       "fields": {
         "audioEncoder": "eac3",
-        "language": "",
+        "language": "{{{args.variables.user.audioLang}}}",
         "channels": "6",
         "enableBitrate": "true",
         "bitrate": "640k",
@@ -101,7 +118,7 @@
       "id": "ord",
       "position": {
         "x": 400,
-        "y": 600
+        "y": 720
       },
       "inputsDB": {
         "processOrder": "codecs,streamTypes",
@@ -126,7 +143,7 @@
       "id": "def",
       "position": {
         "x": 400,
-        "y": 720
+        "y": 840
       },
       "inputsDB": {
         "inputArguments": "",
@@ -145,7 +162,7 @@
       "id": "exe",
       "position": {
         "x": 400,
-        "y": 840
+        "y": 960
       },
       "inputsDB": {},
       "fields": {}
@@ -158,7 +175,7 @@
       "id": "rep",
       "position": {
         "x": 400,
-        "y": 960
+        "y": 1080
       },
       "inputsDB": {},
       "fields": {}
@@ -194,13 +211,6 @@
       "targetHandle": null
     },
     {
-      "id": "start-1-ens",
-      "source": "start",
-      "sourceHandle": "1",
-      "target": "ens",
-      "targetHandle": null
-    },
-    {
       "id": "ens-1-ord",
       "source": "ens",
       "sourceHandle": "1",
@@ -226,6 +236,20 @@
       "source": "exe",
       "sourceHandle": "1",
       "target": "rep",
+      "targetHandle": null
+    },
+    {
+      "id": "start-1-lang",
+      "source": "start",
+      "sourceHandle": "1",
+      "target": "lang",
+      "targetHandle": null
+    },
+    {
+      "id": "lang-1-ens",
+      "source": "lang",
+      "sourceHandle": "1",
+      "target": "ens",
       "targetHandle": null
     }
   ]
